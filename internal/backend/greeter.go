@@ -17,6 +17,7 @@ const (
 	greetdConf  = "/etc/greetd/config.toml"
 	sessionBin  = "/usr/bin/noctalia-greeter-session"
 	setupHelper = "noctalia-greeter-apply-appearance"
+	greeterLog  = "/var/lib/noctalia-greeter/greeter.log"
 )
 
 func greeterUser() string {
@@ -51,6 +52,8 @@ func EnableGreeter(ctx context.Context, r Runner) error {
 	if user == "greeter" {
 		_ = r.Run(ctx, "useradd", "-r", "-s", "/usr/bin/nologin", "-d", "/var/lib/noctalia-greeter", "greeter")
 	}
+	// The greeter needs GPU and input devices; harmless if it already has them.
+	_ = r.Run(ctx, "usermod", "-aG", "video,input", user)
 	conf := fmt.Sprintf("[terminal]\nvt = 1\n\n[default_session]\ncommand = %q\nuser = %q\n", sessionCommand(ctx), user)
 	fmt.Fprintf(r.Log, "write %s\n%s", greetdConf, conf)
 	if !r.DryRun {
@@ -81,14 +84,17 @@ func EnableGreeter(ctx context.Context, r Runner) error {
 	return r.Run(ctx, "systemctl", "enable", "--force", "greetd.service")
 }
 
-// sessionCommand returns the greetd session command. In a virtual machine it
-// allows wlroots to fall back to software rendering and avoids hardware cursors,
-// which commonly leave a blank screen on virtual GPUs.
+// sessionCommand returns the greetd session command. It always sends the
+// greeter's log (including wlroots messages) to a file in the greeter's state
+// directory so a failed start can be diagnosed. In a virtual machine it also
+// allows wlroots software rendering and avoids hardware cursors, which commonly
+// leave a blank screen on virtual GPUs.
 func sessionCommand(ctx context.Context) string {
+	env := []string{"NOCTALIA_GREETER_LOG=" + greeterLog, "WLR_LOG=info"}
 	if exec.CommandContext(ctx, "systemd-detect-virt", "--quiet").Run() == nil {
-		return "env WLR_RENDERER_ALLOW_SOFTWARE=1 WLR_NO_HARDWARE_CURSORS=1 " + sessionBin
+		env = append(env, "WLR_RENDERER_ALLOW_SOFTWARE=1", "WLR_NO_HARDWARE_CURSORS=1")
 	}
-	return sessionBin
+	return "env " + strings.Join(env, " ") + " " + sessionBin
 }
 
 const (
