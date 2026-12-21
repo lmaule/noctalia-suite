@@ -4,7 +4,7 @@ A full-screen terminal installer for Noctalia, Umbriel, Luciole and Noctalia Gre
 
     curl -fsSL https://raw.githubusercontent.com/lmaule/noctalia-suite/main/install.sh | sudo sh
 
-Supported: latest Arch (official repos) and Fedora (Terra repo), plus derivatives detected via `ID_LIKE`. Packages are never built from source.
+Supported: latest Arch (all packages in official `extra`) and Fedora 44+ (`noctalia`, kitty and alacritty from Fedora; `luciole`, `umbriel`, `noctalia-greeter` and `ghostty` from Terra). Packages are never built from source.
 
 Flags: `--dry-run` (print commands only), `--rollback` (restore the previous display manager).
 

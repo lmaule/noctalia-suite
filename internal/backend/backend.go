@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"strconv"
 	"strings"
 
 	"github.com/lmaule/noctalia-suite/internal/distro"
@@ -55,6 +56,10 @@ func For(info distro.Info, r Runner) (Backend, error) {
 	case distro.Arch:
 		return &pacman{r}, nil
 	case distro.Fedora:
+		// noctalia is in Fedora's own repos from Fedora 44; Terra only ships noctalia-nightly.
+		if v, err := strconv.Atoi(info.VersionID); err != nil || v < 44 {
+			return nil, fmt.Errorf("Fedora 44 or newer is required (found %q): noctalia is not in Fedora's official repos before 44", info.VersionID)
+		}
 		return &dnf{r}, nil
 	}
 	return nil, fmt.Errorf("unsupported distribution %q: only Arch and Fedora (and derivatives) are supported", info.ID)
@@ -74,7 +79,7 @@ type dnf struct{ r Runner }
 
 func (d *dnf) Name() string { return "dnf (Fedora + Terra)" }
 
-// Prepare adds the Terra repo, per https://terra.fyralabs.com/ install docs.
+// Prepare adds the Terra repo (provides luciole, umbriel, noctalia-greeter, ghostty).
 func (d *dnf) Prepare(ctx context.Context) error {
 	return d.r.Run(ctx, "dnf", "install", "-y", "--nogpgcheck",
 		"--repofrompath", "terra,https://repos.fyralabs.com/terra$releasever",

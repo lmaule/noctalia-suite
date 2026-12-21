@@ -23,7 +23,7 @@ func press(m tea.Model, keys ...string) tea.Model {
 }
 
 func TestDryRunFlow(t *testing.T) {
-	m := New(distro.Parse("ID=fedora\nPRETTY_NAME=\"Fedora Linux 43\"\n"), true)
+	m := New(distro.Parse("ID=fedora\nVERSION_ID=44\nPRETTY_NAME=\"Fedora Linux 43\"\n"), true)
 	var tm tea.Model = m
 	tm = press(tm, "enter", "enter", "enter", "enter") // welcome, components, terminal, review
 	mm := tm.(Model)
