@@ -12,4 +12,4 @@ Development: `go test ./... && go run ./cmd/noctalia-install --dry-run`
 
 Release binaries must be published as `noctalia-install-linux-{amd64,arm64}` with a `checksums.txt` (not set up yet).
 
-Releases: push a tag like `v0.1.0`; the `release` workflow builds both binaries plus `checksums.txt` and publishes them.
+Releases: bump `VERSION` on main (or run the `release` workflow manually). The workflow tests, builds both binaries plus `checksums.txt`, creates tag `v<VERSION>` and publishes the release. It skips if that version is already released.
