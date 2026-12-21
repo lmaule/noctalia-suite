@@ -1,7 +1,11 @@
 name: release
+# Releases are driven by the VERSION file: bump it on main (or run this workflow
+# manually) and the workflow creates tag v$(cat VERSION) and the GitHub release.
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
+    paths: [VERSION]
+  workflow_dispatch:
 permissions:
   contents: write
 jobs:
@@ -9,11 +13,30 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Read version
+        id: v
+        run: |
+          ver="$(tr -d '[:space:]' < VERSION)"
+          case "$ver" in [0-9]*.[0-9]*.[0-9]*) ;; *) echo "VERSION must look like 1.2.3, got '$ver'" >&2; exit 1 ;; esac
+          echo "tag=v$ver" >> "$GITHUB_OUTPUT"
+      - name: Skip if already released
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "${{ steps.v.outputs.tag }}" >/dev/null 2>&1; then
+            echo "${{ steps.v.outputs.tag }} already released; bump VERSION to publish a new one."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/setup-go@v5
+        if: steps.check.outputs.skip != 'true'
         with:
           go-version-file: go.mod
-      - run: go test ./...
+      - name: Test
+        if: steps.check.outputs.skip != 'true'
+        run: go test ./...
       - name: Build
+        if: steps.check.outputs.skip != 'true'
         run: |
           mkdir dist
           for arch in amd64 arm64; do
@@ -21,13 +44,8 @@ jobs:
               -o dist/noctalia-install-linux-$arch ./cmd/noctalia-install
           done
           (cd dist && sha256sum noctalia-install-linux-* > checksums.txt)
-      - name: Publish
+      - name: Publish (creates the tag)
+        if: steps.check.outputs.skip != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-        # The release may already exist (e.g. created in the GitHub UI), so upload to it if so.
-        run: |
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" dist/* --clobber
-          else
-            gh release create "$GITHUB_REF_NAME" dist/* --generate-notes
-          fi
+        run: gh release create "${{ steps.v.outputs.tag }}" dist/* --target "$GITHUB_SHA" --generate-notes
